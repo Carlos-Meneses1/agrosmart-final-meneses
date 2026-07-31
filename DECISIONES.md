@@ -1,4 +1,4 @@
-# 🧭 DECISIONES.md — Bitácora de diseño
+﻿# 🧭 DECISIONES.md — Bitácora de diseño
 
 > Completar los bloques marcados como **PENDIENTE** con salidas reales de terminal antes del commit documental. Las explicaciones están ancladas a este proyecto y pueden ajustarse para reflejar lo observado durante la ejecución.
 
@@ -103,5 +103,45 @@ La `Function<Producto, Producto>` construye un `new Producto(...)` con el nombre
 
 ---
 
-> Las fases siguientes se completar├ín en sus ramas correspondientes; no se anticipan salidas que todav├¡a no se han ejecutado.
+## Fase 4 — Servicio reactivo y aislamiento del bloqueo
 
+### 4.1 Método completo
+
+```java
+public Flux<Producto> obtenerProductosComercializables() {
+    return Mono.fromCallable(repository::findAll)
+            .subscribeOn(Schedulers.boundedElastic())
+            .flatMapMany(Flux::fromIterable)
+            .map(ProductoMapper::toDominio)
+            .map(ProductoFilters.A_MAYUSCULAS)
+            .filter(ProductoFilters.IS_VALID)
+            .doOnNext(ProductoFilters.LOG_PRODUCTO)
+            .defaultIfEmpty(PRODUCTO_GENERICO);
+}
+```
+
+En el archivo real, `fromCallable` comienza en la línea 34, `boundedElastic` aparece desde la línea 36, `defaultIfEmpty` en la 48 y `switchIfEmpty` en la 59.
+
+### 4.2 ¿Qué pasa si retiro `boundedElastic`?
+
+`JpaRepository` usa Hibernate y JDBC bloqueantes. Sin `subscribeOn(Schedulers.boundedElastic())`, una suscripción originada por WebFlux puede ejecutar `findAll()` o `findById()` en un hilo `reactor-http-nio-*`; mientras espera a PostgreSQL, ese hilo del event loop no procesa otras solicitudes. El resultado sería menor capacidad concurrente y latencia creciente para toda la API.
+
+```text
+Verifiqué en ProductoService que repository.findAll() y repository.findById(id) están encapsulados en Mono.fromCallable(...) y se ejecutan mediante Schedulers.boundedElastic(). También confirmé que no existen block(), blockFirst(), blockLast() ni toStream() en src/main/java.
+```
+
+### 4.3 ¿Por qué `fromCallable` y no `Mono.just(repository.findAll())`?
+
+`Mono.just(repository.findAll())` ejecutaría `findAll()` antes de construir el `Mono`, de forma inmediata y en el hilo llamante. `fromCallable` encapsula la operación y la difiere hasta la suscripción; por eso `subscribeOn` puede moverla a `boundedElastic`.
+
+### 4.4 `defaultIfEmpty` y `switchIfEmpty`
+
+Uso `defaultIfEmpty` en el listado porque un catálogo sin productos válidos sigue siendo un flujo normal y emito `PRODUCTO_GENERICO`. Uso `switchIfEmpty` en `buscarPorId` porque la ausencia del recurso debe cambiar a un publisher de error; `ProductoNoEncontradoException` luego se traduce a HTTP 404.
+
+### 4.5 ¿Por qué `doOnNext` no transforma?
+
+`doOnNext` recibe el elemento para un efecto lateral de trazabilidad y devuelve el mismo flujo. La transformación ocurre en `map`; por eso `LOG_PRODUCTO` registra id y nombre, pero no reemplaza el objeto emitido.
+
+---
+
+> Las fases siguientes se completarán en sus ramas correspondientes; no se anticipan salidas que todavía no se han ejecutado.
