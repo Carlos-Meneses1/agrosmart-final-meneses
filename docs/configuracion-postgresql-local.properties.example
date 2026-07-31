@@ -1,0 +1,5 @@
+# Copia estas líneas al final de application-prod.properties únicamente si NO usarás Docker Compose.
+# spring.docker.compose.enabled=false
+# spring.datasource.url=jdbc:postgresql://localhost:5432/agrosmart_db
+# spring.datasource.username=postgres
+# spring.datasource.password=postgres
