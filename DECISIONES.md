@@ -72,4 +72,36 @@ En `DatosInicialesConfig` consulto `repository.count() == 0` antes de `saveAll`.
 
 ---
 
-> Las fases siguientes se completarán en sus ramas correspondientes; no se anticipan salidas que todavía no se han ejecutado.
+## Fase 3 ΓÇö Modelo inmutable y l├│gica funcional
+
+### 3.1 ┬┐Por qu├⌐ `ProductoEntity` y `Producto`?
+
+`ProductoEntity` pertenece al ORM: tiene constructor vac├¡o, setters y campos que Hibernate materializa. `Producto` representa el dominio expuesto por la API; es `final`, sus campos son `private final` y no tiene setters. Separarlas evita que los requisitos del ORM rompan la inmutabilidad del dominio.
+
+### 3.2 Copias defensivas exactas
+
+Entrada, `Producto.java` l├¡nea 28:
+
+```java
+this.correosNotificacion = new ArrayList<>(
+        Objects.requireNonNull(correosNotificacion, "La lista de correos es obligatoria"));
+```
+
+Salida, l├¡nea 50:
+
+```java
+return Collections.unmodifiableList(new ArrayList<>(correosNotificacion));
+```
+
+### 3.3 ┬┐Por qu├⌐ no basta la copia del getter?
+
+Sin la copia del constructor, quien conserva la lista original podr├¡a a├▒adir o quitar correos despu├⌐s de crear el producto. Aunque el getter devolviera una copia, el estado interno ya habr├¡a quedado enlazado a una referencia externa. La copia de entrada cierra ese acceso; la de salida evita otro acceso desde el getter.
+
+### 3.4 `A_MAYUSCULAS`
+
+La `Function<Producto, Producto>` construye un `new Producto(...)` con el nombre en may├║sculas y reutiliza ├║nicamente valores inmutables o copias del original. La prueba verifica `assertNotSame` y que el nombre del objeto original no cambia.
+
+---
+
+> Las fases siguientes se completar├ín en sus ramas correspondientes; no se anticipan salidas que todav├¡a no se han ejecutado.
+
