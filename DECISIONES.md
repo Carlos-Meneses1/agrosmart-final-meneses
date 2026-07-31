@@ -22,10 +22,6 @@ Elegí Maven con Java 21 porque el proyecto del semestre ya se trabajó con esta
 ## Fase 1 — Configuración y perfiles
 
 ### 1.1 ¿Qué archivo activa el perfil `prod` y qué línea exacta lo hace?
-Starting AgroSmartApplication using Java 21.0.11 with PID 23696 (C:\Users\pc\Downloads\MediTrack-repositorio-completo\agrosmart-final-meneses\target\classes started by pc in C:\Users\pc\Downloads\MediTrack-repositorio-completo\agrosmart-final-meneses)
-The following 1 profile is active: "prod"
-Netty started on port 8174 (http)
-Started AgroSmartApplication in 13.411 seconds (process running for 14.291)
 
 El archivo `src/main/resources/application.properties` activa el perfil con:
 
@@ -48,6 +44,31 @@ PENDIENTE: pegar aquí la línea que muestre “The following 1 profile is activ
 ### 1.4 Opción de PostgreSQL
 
 Elegí `compose.yaml`. Docker crea `agrosmart_db` con usuario `agrosmart`, y Spring Boot Docker Compose Support inyecta la conexión. Esto evita depender de una instalación local con credenciales distintas y hace reproducible la evidencia.
+
+---
+
+## Fase 2 — Persistencia con JPA/Hibernate
+
+### 2.1 Nombre exacto de la tabla
+
+Mi tabla es `tbl_productos_base_74`. El sufijo `74` corresponde a los dos últimos dígitos de mi cédula; la categoría Banano no forma parte del nombre.
+
+### 2.2 Salida de `psql \d`
+
+```text
+PENDIENTE: pegar la salida real de:
+docker exec agrosmart-postgres psql -U agrosmart -d agrosmart_db -c "\d tbl_productos_base_74"
+```
+
+La restricción única debe aparecer asociada a `nombre_producto`, mientras que el límite de 120 se origina en `@Column(length = 120, unique = true)` de `ProductoEntity`. `precio_usd` debe verse como `numeric(10,2)`.
+
+### 2.3 ¿Por qué `BigDecimal`?
+
+Usé `BigDecimal` porque representa importes decimales sin los errores binarios acumulativos de `double`. La anotación `precision = 10, scale = 2` se traduce a `numeric(10,2)` en PostgreSQL y conserva dos decimales de precio.
+
+### 2.4 Siembra idempotente
+
+En `DatosInicialesConfig` consulto `repository.count() == 0` antes de `saveAll`. Sin esta condición, el segundo arranque intentaría insertar nuevamente nombres idénticos y PostgreSQL rechazaría la operación por la restricción `unique` de `nombre_producto`.
 
 ---
 
