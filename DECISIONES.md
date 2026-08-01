@@ -176,3 +176,25 @@ El método de la interfaz devuelve `String`; internamente espera una respuesta H
 ```text
 En esta fase todavía no existía el endpoint HTTP de publicidad; verifiqué la compilación de `AgroSmartAIService` y `PublicidadService`, además de la presencia de `Mono.fromCallable`, `boundedElastic`, `timeout` y `onErrorResume`. La salida real del proveedor se registrará en la Fase 6 después de ejecutar el `curl` correspondiente.
 ```
+
+---
+
+## Fase 6 — API reactiva con WebFlux
+
+### 6.1 Salida real de los cuatro `curl`
+
+```text
+PENDIENTE: pegar o resumir las cuatro salidas reales conservando:
+1) tres productos válidos;
+2) producto id 1;
+3) HTTP 404 para 9999;
+4) texto de publicidad o respaldo.
+```
+
+### 6.2 Conversión a HTTP 404
+
+`buscarPorId` emite `ProductoNoEncontradoException`. `GlobalExceptionHandler`, anotado con `@RestControllerAdvice`, captura esa excepción y devuelve `ResponseEntity` con `HttpStatus.NOT_FOUND` y un `ApiError` que incluye el código `PRODUCTO_NO_ENCONTRADO`.
+
+### 6.3 ¿Qué ocurriría con `List<Producto>`?
+
+Una firma con `List` puede compilar en un controlador Spring, pero obligaría a materializar todos los elementos antes de responder y rompería el contrato reactivo exigido. Si se obtuviera esa lista con `block()`, además se bloquearía el hilo. Mi controlador devuelve directamente `Flux<Producto>` y `Mono<Producto>`.

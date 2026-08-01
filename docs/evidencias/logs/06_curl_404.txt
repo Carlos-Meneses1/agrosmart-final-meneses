@@ -1,0 +1,5 @@
+﻿HTTP/1.1 404 Not Found
+Content-Type: application/json
+Content-Length: 186
+
+{"timestamp":"2026-08-01T02:36:13.336790300Z","status":404,"error":"Not Found","code":"PRODUCTO_NO_ENCONTRADO","message":"No existe un producto con id 9999","path":"/api/productos/9999"}
