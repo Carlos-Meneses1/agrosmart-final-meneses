@@ -22,26 +22,39 @@ public class AgroSmartController {
     private final ProductoService productoService;
     private final PublicidadService publicidadService;
 
-    public AgroSmartController(ProductoService productoService,
-                               PublicidadService publicidadService) {
+    public AgroSmartController(
+            ProductoService productoService,
+            PublicidadService publicidadService) {
+
         this.productoService = productoService;
         this.publicidadService = publicidadService;
     }
 
-    @GetMapping(value = "/productos", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(
+            value = "/productos",
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public Flux<Producto> obtenerProductos() {
         return productoService.obtenerProductosComercializables();
     }
 
-    @GetMapping(value = "/productos/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<Producto> buscarProducto(@PathVariable("id") Long id) {
+    @GetMapping(
+            value = "/productos/{id}",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public Mono<Producto> buscarProducto(
+            @PathVariable("id") Long id) {
+
         return productoService.buscarPorId(id);
     }
 
-    @GetMapping(value = "/agrosmart/publicidad", produces = MediaType.TEXT_PLAIN_VALUE)
+    @GetMapping(
+            value = "/agrosmart/publicidad",
+            produces = MediaType.TEXT_PLAIN_VALUE)
     public Mono<String> generarPublicidad(
             @RequestParam("producto") @NotBlank String producto,
             @RequestParam("audiencia") @NotBlank String audiencia) {
-        return publicidadService.generarPublicidad(producto, audiencia);
+
+        return publicidadService.generarPublicidad(
+                producto,
+                audiencia);
     }
 }
