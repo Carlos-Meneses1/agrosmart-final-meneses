@@ -1,6 +1,6 @@
 ﻿# 🧭 DECISIONES.md — Bitácora de diseño
 
-> Completar los bloques marcados como **PENDIENTE** con salidas reales de terminal antes del commit documental. Las explicaciones están ancladas a este proyecto y pueden ajustarse para reflejar lo observado durante la ejecución.
+> Esta bitácora registra las decisiones aplicadas y las salidas reales obtenidas hasta la Fase 7. El contenido está redactado en primera persona y corresponde a mi implementación de AgroSmart.
 
 ## Datos
 
@@ -10,12 +10,16 @@
 - **Categoría:** Banano
 - **Tabla:** `tbl_productos_base_74`
 - **Puerto:** `8174`
+- **Base de datos:** `agrosmart_db`
+- **Audiencia de IA:** supermercados mayoristas
 
 ---
 
 ## Fase 0 — Identidad y arranque
 
-Elegí Maven con Java 21 porque el proyecto del semestre ya se trabajó con esta combinación y el wrapper permite ejecutar la misma versión de Maven desde Windows. Separé `IDENTIDAD.md` en el primer commit y añadí el proyecto Spring Boot en el segundo; así el inicio queda fechado antes de incorporar el código. En el `pom.xml` incluí WebFlux, JPA, PostgreSQL, Docker Compose, Validation, LangChain4j, JUnit 5 y `reactor-test`, sin incluir Spring Web MVC.
+Elegí Maven con Java 21 porque el proyecto del semestre ya se trabajó con esta combinación y el wrapper garantiza una ejecución reproducible desde Windows. Separé `IDENTIDAD.md` en el primer commit y añadí el proyecto Spring Boot en el segundo; así el inicio quedó fechado antes de incorporar el código.
+
+En `pom.xml` incluí WebFlux, Spring Data JPA, PostgreSQL Driver, Docker Compose Support, Validation, LangChain4j, JUnit 5, Mockito y `reactor-test`. No incorporé `spring-boot-starter-web` ni Spring Web MVC; la aplicación utiliza Netty como servidor reactivo.
 
 ---
 
@@ -23,27 +27,42 @@ Elegí Maven con Java 21 porque el proyecto del semestre ya se trabajó con esta
 
 ### 1.1 ¿Qué archivo activa el perfil `prod` y qué línea exacta lo hace?
 
-El archivo `src/main/resources/application.properties` activa el perfil con:
+El archivo `src/main/resources/application.properties` activa el perfil mediante:
 
 ```properties
 spring.profiles.active=prod
 ```
 
-En `application-prod.properties` fijé `server.port=8174` y `spring.jpa.hibernate.ddl-auto=update`.
+En `application-prod.properties` configuré:
+
+```properties
+server.port=8174
+spring.jpa.hibernate.ddl-auto=update
+```
 
 ### 1.2 Línea real del log de arranque
 
+La evidencia de arranque mostró las siguientes líneas:
+
 ```text
-PENDIENTE: pegar aquí la línea que muestre “The following 1 profile is active: prod” y la línea de Netty con el puerto 8174.
+Starting AgroSmartApplication using Java 21
+The following 1 profile is active: "prod"
+HikariPool-1 - Start completed.
+Netty started on port 8174 (http)
+Started AgroSmartApplication
 ```
+
+La captura se conservó como `docs/evidencias/01_arranque_prod_puerto_8174.png`.
 
 ### 1.3 ¿Qué habría pasado con `ddl-auto=create-drop`?
 
-`create-drop` habría eliminado `tbl_productos_base_74` al cerrar la aplicación; en cada arranque se perderían los cinco productos y se reiniciaría el esquema. Elegí `update` para conservar la tabla y permitir que la siembra idempotente detecte los datos existentes.
+`create-drop` habría eliminado `tbl_productos_base_74` al cerrar la aplicación; cada inicio habría reconstruido el esquema y perdido los cinco registros sembrados. Elegí `update` para conservar la tabla y permitir que la siembra idempotente detecte si los datos ya existen.
 
 ### 1.4 Opción de PostgreSQL
 
-Elegí `compose.yaml`. Docker crea `agrosmart_db` con usuario `agrosmart`, y Spring Boot Docker Compose Support inyecta la conexión. Esto evita depender de una instalación local con credenciales distintas y hace reproducible la evidencia.
+Elegí `compose.yaml`. Docker crea `agrosmart_db` con el usuario `agrosmart` y la contraseña `agrosmart`; Spring Boot Docker Compose Support obtiene la conexión sin declarar `spring.datasource.*` dentro de los archivos de propiedades.
+
+Durante la ejecución detecté que el servicio local `postgresql-x64-18` también ocupaba el puerto 5432 y desviaba la conexión hacia una instalación distinta. Detuve ese servicio y lo dejé con inicio manual; después, el contenedor `agrosmart-postgres` quedó saludable y Hikari logró abrir la conexión correcta.
 
 ---
 
@@ -51,24 +70,62 @@ Elegí `compose.yaml`. Docker crea `agrosmart_db` con usuario `agrosmart`, y Spr
 
 ### 2.1 Nombre exacto de la tabla
 
-Mi tabla es `tbl_productos_base_74`. El sufijo `74` corresponde a los dos últimos dígitos de mi cédula; la categoría Banano no forma parte del nombre.
+Mi tabla es `tbl_productos_base_74`. El sufijo `74` corresponde a los dos últimos dígitos de mi cédula; la categoría Banano define los datos almacenados, pero no forma parte del nombre de la tabla.
 
-### 2.2 Salida de `psql \d`
+### 2.2 Salida real de `psql \d`
 
-```text
-PENDIENTE: pegar la salida real de:
+La consulta:
+
+```powershell
 docker exec agrosmart-postgres psql -U agrosmart -d agrosmart_db -c "\d tbl_productos_base_74"
 ```
 
-La restricción única debe aparecer asociada a `nombre_producto`, mientras que el límite de 120 se origina en `@Column(length = 120, unique = true)` de `ProductoEntity`. `precio_usd` debe verse como `numeric(10,2)`.
+mostró:
+
+```text
+Table "public.tbl_productos_base_74"
+
+Column                 Type                     Nullable   Default
+---------------------  -----------------------  ---------  ---------------------------------
+id_producto            bigint                   not null   generated by default as identity
+categoria              character varying(40)    not null
+correos_notificacion   character varying(500)   not null
+nombre_producto        character varying(120)   not null
+precio_usd             numeric(10,2)             not null
+stock_kg               integer                   not null
+
+Indexes:
+PRIMARY KEY, btree (id_producto)
+UNIQUE CONSTRAINT, btree (nombre_producto)
+```
+
+La evidencia se guardó como `docs/evidencias/02_psql_esquema_tbl_productos_base_74.png`.
 
 ### 2.3 ¿Por qué `BigDecimal`?
 
-Usé `BigDecimal` porque representa importes decimales sin los errores binarios acumulativos de `double`. La anotación `precision = 10, scale = 2` se traduce a `numeric(10,2)` en PostgreSQL y conserva dos decimales de precio.
+Usé `BigDecimal` porque representa importes decimales sin los errores binarios acumulativos de `double`. La anotación `precision = 10, scale = 2` se tradujo a `numeric(10,2)` en PostgreSQL y conserva dos decimales de precio.
 
 ### 2.4 Siembra idempotente
 
-En `DatosInicialesConfig` consulto `repository.count() == 0` antes de `saveAll`. Sin esta condición, el segundo arranque intentaría insertar nuevamente nombres idénticos y PostgreSQL rechazaría la operación por la restricción `unique` de `nombre_producto`.
+En `DatosInicialesConfig` consulto `repository.count() == 0` antes de ejecutar `saveAll`. Sin esta condición, un segundo arranque intentaría insertar nuevamente nombres idénticos y PostgreSQL rechazaría la operación por la restricción única de `nombre_producto`.
+
+La consulta real confirmó cinco registros:
+
+```text
+1 | Banano orgánico Cavendish         | 18.75 | 1200 | correos configurados
+2 | Banano premium de exportación     | 21.40 |  950 | correo configurado
+3 | Banano baby orgánico              | 24.90 |  620 | correos configurados
+4 | Banano convencional promocional   |  0.00 |  400 | inválido por precio cero
+5 | Banano maduro para industria      | 15.50 |  500 | inválido por correos vacíos
+```
+
+El conteo fue:
+
+```text
+5
+```
+
+La evidencia se guardó como `docs/evidencias/03_psql_cinco_productos_banano.png`.
 
 ---
 
@@ -76,18 +133,18 @@ En `DatosInicialesConfig` consulto `repository.count() == 0` antes de `saveAll`.
 
 ### 3.1 ¿Por qué `ProductoEntity` y `Producto`?
 
-`ProductoEntity` pertenece al ORM: tiene constructor vacío, setters y campos que Hibernate materializa. `Producto` representa el dominio expuesto por la API; es `final`, sus campos son `private final` y no tiene setters. Separarlas evita que los requisitos del ORM rompan la inmutabilidad del dominio.
+`ProductoEntity` pertenece al ORM: tiene constructor vacío, setters y campos que Hibernate materializa. `Producto` representa el dominio expuesto por la API; es `final`, sus campos son `private final` y no tiene setters. Esta separación evita que las exigencias del ORM rompan la inmutabilidad del dominio.
 
 ### 3.2 Copias defensivas exactas
 
-Entrada, `Producto.java` línea 28:
+Copia defensiva de entrada en `Producto.java`:
 
 ```java
 this.correosNotificacion = new ArrayList<>(
         Objects.requireNonNull(correosNotificacion, "La lista de correos es obligatoria"));
 ```
 
-Salida, línea 50:
+Copia defensiva de salida:
 
 ```java
 return Collections.unmodifiableList(new ArrayList<>(correosNotificacion));
@@ -95,11 +152,11 @@ return Collections.unmodifiableList(new ArrayList<>(correosNotificacion));
 
 ### 3.3 ¿Por qué no basta la copia del getter?
 
-Sin la copia del constructor, quien conserva la lista original podría añadir o quitar correos después de crear el producto. Aunque el getter devolviera una copia, el estado interno ya habría quedado enlazado a una referencia externa. La copia de entrada cierra ese acceso; la de salida evita otro acceso desde el getter.
+Sin la copia del constructor, quien conserva la lista original podría añadir o quitar correos después de crear el producto. Aunque el getter devolviera una copia, el estado interno ya habría quedado enlazado a una referencia externa. La copia de entrada elimina ese acceso; la copia de salida evita que la colección interna sea modificada desde el getter.
 
 ### 3.4 `A_MAYUSCULAS`
 
-La `Function<Producto, Producto>` construye un `new Producto(...)` con el nombre en mayúsculas y reutiliza únicamente valores inmutables o copias del original. La prueba verifica `assertNotSame` y que el nombre del objeto original no cambia.
+La `Function<Producto, Producto>` construye un `new Producto(...)` con el nombre en mayúsculas. No modifica el objeto recibido. La prueba verifica `assertNotSame`, conserva el nombre del original y comprueba que la nueva instancia contiene el nombre transformado.
 
 ---
 
@@ -120,27 +177,35 @@ public Flux<Producto> obtenerProductosComercializables() {
 }
 ```
 
-En el archivo real, `fromCallable` comienza en la línea 34, `boundedElastic` aparece desde la línea 36, `defaultIfEmpty` en la 48 y `switchIfEmpty` en la 59.
+La búsqueda individual también mantiene el acceso JPA dentro del flujo:
+
+```java
+public Mono<Producto> buscarPorId(Long id) {
+    return Mono.fromCallable(() -> repository.findById(id))
+            .subscribeOn(Schedulers.boundedElastic())
+            .flatMap(Mono::justOrEmpty)
+            .map(ProductoMapper::toDominio)
+            .switchIfEmpty(Mono.error(new ProductoNoEncontradoException(id)));
+}
+```
 
 ### 4.2 ¿Qué pasa si retiro `boundedElastic`?
 
-`JpaRepository` usa Hibernate y JDBC bloqueantes. Sin `subscribeOn(Schedulers.boundedElastic())`, una suscripción originada por WebFlux puede ejecutar `findAll()` o `findById()` en un hilo `reactor-http-nio-*`; mientras espera a PostgreSQL, ese hilo del event loop no procesa otras solicitudes. El resultado sería menor capacidad concurrente y latencia creciente para toda la API.
+`JpaRepository` utiliza Hibernate y JDBC, que son bloqueantes. Sin `subscribeOn(Schedulers.boundedElastic())`, `findAll()` o `findById()` podrían ejecutarse en un hilo `reactor-http-nio-*`; mientras ese hilo espera a PostgreSQL, el event loop deja de atender otras peticiones. El resultado sería menor capacidad concurrente y mayor latencia.
 
-```text
-Verifiqué en ProductoService que repository.findAll() y repository.findById(id) están encapsulados en Mono.fromCallable(...) y se ejecutan mediante Schedulers.boundedElastic(). También confirmé que no existen block(), blockFirst(), blockLast() ni toStream() en src/main/java.
-```
+Verifiqué que `repository.findAll()` y `repository.findById(id)` están encapsulados en `Mono.fromCallable(...)`. También confirmé que no existen `block()`, `blockFirst()`, `blockLast()` ni `toStream()` en `src/main/java`.
 
 ### 4.3 ¿Por qué `fromCallable` y no `Mono.just(repository.findAll())`?
 
-`Mono.just(repository.findAll())` ejecutaría `findAll()` antes de construir el `Mono`, de forma inmediata y en el hilo llamante. `fromCallable` encapsula la operación y la difiere hasta la suscripción; por eso `subscribeOn` puede moverla a `boundedElastic`.
+`Mono.just(repository.findAll())` ejecutaría `findAll()` de inmediato, antes de construir el `Mono` y en el hilo llamante. `fromCallable` difiere la operación hasta la suscripción; por eso `subscribeOn` puede trasladarla a `boundedElastic`.
 
 ### 4.4 `defaultIfEmpty` y `switchIfEmpty`
 
-Uso `defaultIfEmpty` en el listado porque un catálogo sin productos válidos sigue siendo un flujo normal y emito `PRODUCTO_GENERICO`. Uso `switchIfEmpty` en `buscarPorId` porque la ausencia del recurso debe cambiar a un publisher de error; `ProductoNoEncontradoException` luego se traduce a HTTP 404.
+Uso `defaultIfEmpty` en el listado porque un catálogo sin productos válidos sigue siendo un resultado normal y debe emitir `PRODUCTO_GENERICO`. Uso `switchIfEmpty` en `buscarPorId` porque la ausencia del recurso debe cambiar a otro publisher; en este caso, un `Mono.error` con `ProductoNoEncontradoException`.
 
 ### 4.5 ¿Por qué `doOnNext` no transforma?
 
-`doOnNext` recibe el elemento para un efecto lateral de trazabilidad y devuelve el mismo flujo. La transformación ocurre en `map`; por eso `LOG_PRODUCTO` registra id y nombre, pero no reemplaza el objeto emitido.
+`doOnNext` recibe el elemento para realizar un efecto lateral de trazabilidad y conserva el mismo flujo. La transformación ocurre en `map`; por eso `LOG_PRODUCTO` registra id y nombre, pero no reemplaza el producto emitido.
 
 ---
 
@@ -161,21 +226,35 @@ public interface AgroSmartAIService {
 
 ### 5.2 Función de `@V`
 
-`@V("producto")` enlaza el parámetro Java con `{{producto}}` en el prompt; `@V("audiencia")` enlaza con `{{audiencia}}`. Si retiro la anotación, LangChain4j no tiene el contrato explícito exigido para sustituir ambas variables.
+`@V("producto")` enlaza el parámetro Java con `{{producto}}` en el prompt; `@V("audiencia")` enlaza el segundo parámetro con `{{audiencia}}`. Ambas anotaciones hacen explícita la sustitución que debe realizar LangChain4j.
 
 ### 5.3 Configuración del modelo
 
-La configuración está en `application-prod.properties`: `api-key=demo`, `model-name=gpt-4o-mini`, timeout de 30 segundos y logs de petición/respuesta. El starter crea el modelo y la implementación de `@AiService`, de modo que no declaré un `@Bean` de producción.
+La configuración está en `application-prod.properties`:
+
+```properties
+langchain4j.open-ai.chat-model.api-key=demo
+langchain4j.open-ai.chat-model.model-name=gpt-4o-mini
+langchain4j.open-ai.chat-model.timeout=30s
+langchain4j.open-ai.chat-model.log-requests=true
+langchain4j.open-ai.chat-model.log-responses=true
+```
+
+El starter crea el modelo y la implementación de `@AiService`; no declaré un `@Bean` manual de producción.
 
 ### 5.4 ¿Por qué la IA también usa `boundedElastic`?
 
-El método de la interfaz devuelve `String`; internamente espera una respuesta HTTP de forma bloqueante. Aunque no acceda a PostgreSQL, la espera de red también ocuparía el event loop si la llamara directamente. `PublicidadService` la envuelve en `Mono.fromCallable`, la mueve a `boundedElastic`, aplica `timeout` y recupera fallos con `onErrorResume`.
+El método de la interfaz devuelve `String` y espera una respuesta HTTP de manera bloqueante. Aunque no consulte PostgreSQL, la espera de red ocuparía el event loop si se invocara directamente. `PublicidadService` la envuelve en `Mono.fromCallable`, la ejecuta en `boundedElastic`, aplica `timeout` y recupera fallos mediante `onErrorResume`.
 
-### 5.5 Fallo real del proveedor
+### 5.5 Resultado real del proveedor
+
+El proveedor respondió correctamente. La salida real fue:
 
 ```text
-En esta fase todavía no existía el endpoint HTTP de publicidad; verifiqué la compilación de `AgroSmartAIService` y `PublicidadService`, además de la presencia de `Mono.fromCallable`, `boundedElastic`, `timeout` y `onErrorResume`. La salida real del proveedor se registrará en la Fase 6 después de ejecutar el `curl` correspondiente.
+Impulsa tus ventas con nuestro delicioso Banano Orgánico Cavendish: calidad que se nota en cada bocado.
 ```
+
+La evidencia se guardó como `docs/evidencias/07_curl_publicidad.png`.
 
 ---
 
@@ -183,18 +262,146 @@ En esta fase todavía no existía el endpoint HTTP de publicidad; verifiqué la 
 
 ### 6.1 Salida real de los cuatro `curl`
 
+#### 1. `GET /api/productos`
+
+El endpoint emitió exactamente tres productos comercializables:
+
 ```text
-PENDIENTE: pegar o resumir las cuatro salidas reales conservando:
-1) tres productos válidos;
-2) producto id 1;
-3) HTTP 404 para 9999;
-4) texto de publicidad o respaldo.
+1 | BANANO ORGÁNICO CAVENDISH       | Banano | 18.75
+2 | BANANO PREMIUM DE EXPORTACIÓN   | Banano | 21.40
+3 | BANANO BABY ORGÁNICO            | Banano | 24.90
+```
+
+Los registros con precio cero y correos vacíos fueron descartados por `IS_VALID`. La evidencia se guardó como `docs/evidencias/04_curl_productos.png`.
+
+#### 2. `GET /api/productos/1`
+
+La salida real fue:
+
+```json
+{
+  "id": 1,
+  "nombre": "Banano orgánico Cavendish",
+  "categoria": "Banano",
+  "precioUsd": 18.75,
+  "correosNotificacion": [
+    "exportaciones@agrosmart.ec",
+    "ventas@agrosmart.ec"
+  ]
+}
+```
+
+La evidencia se guardó como `docs/evidencias/05_curl_producto_1.png`.
+
+#### 3. `GET /api/productos/9999`
+
+La respuesta incluyó:
+
+```text
+HTTP/1.1 404 Not Found
+```
+
+y el cuerpo incorporó:
+
+```json
+{
+  "status": 404,
+  "error": "Not Found",
+  "code": "PRODUCTO_NO_ENCONTRADO",
+  "message": "No existe un producto con id 9999",
+  "path": "/api/productos/9999"
+}
+```
+
+La evidencia se guardó como `docs/evidencias/06_curl_9999_404.png`.
+
+#### 4. `GET /api/agrosmart/publicidad`
+
+La salida real fue:
+
+```text
+Impulsa tus ventas con nuestro delicioso Banano Orgánico Cavendish: calidad que se nota en cada bocado.
 ```
 
 ### 6.2 Conversión a HTTP 404
 
-`buscarPorId` emite `ProductoNoEncontradoException`. `GlobalExceptionHandler`, anotado con `@RestControllerAdvice`, captura esa excepción y devuelve `ResponseEntity` con `HttpStatus.NOT_FOUND` y un `ApiError` que incluye el código `PRODUCTO_NO_ENCONTRADO`.
+`buscarPorId` emite `ProductoNoEncontradoException`. `GlobalExceptionHandler`, anotado con `@RestControllerAdvice`, captura la excepción y devuelve un `ResponseEntity` con `HttpStatus.NOT_FOUND` y un `ApiError` que incluye el código `PRODUCTO_NO_ENCONTRADO`.
 
 ### 6.3 ¿Qué ocurriría con `List<Producto>`?
 
-Una firma con `List` puede compilar en un controlador Spring, pero obligaría a materializar todos los elementos antes de responder y rompería el contrato reactivo exigido. Si se obtuviera esa lista con `block()`, además se bloquearía el hilo. Mi controlador devuelve directamente `Flux<Producto>` y `Mono<Producto>`.
+Una firma con `List` obligaría a materializar todos los elementos antes de responder y rompería el contrato reactivo. Si esa lista se obtuviera mediante `block()`, también se bloquearía el hilo. Mi controlador devuelve `Flux<Producto>`, `Mono<Producto>` y `Mono<String>`.
+
+---
+
+## Fase 7 — Pruebas unitarias
+
+### 7.1 Salida real
+
+Ejecuté:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Maven informó:
+
+```text
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
+
+La evidencia se guardó como `docs/evidencias/08_pruebas_verdes.png`.
+
+Las advertencias sobre el agente dinámico de Mockito no representaron fallos; todas las pruebas terminaron correctamente.
+
+### 7.2 Cobertura del modelo inmutable
+
+`ProductoTest` ejecutó tres pruebas:
+
+- comprobación de getters;
+- copia defensiva de entrada, modificando la lista original después del constructor;
+- copia defensiva de salida, con `assertNotSame` y `assertThrows(UnsupportedOperationException.class, ...)`.
+
+### 7.3 Cobertura de la lógica funcional
+
+`ProductoFiltersTest` ejecutó cuatro pruebas:
+
+- producto válido con precio positivo y correo;
+- producto inválido con precio cero;
+- producto inválido con lista de correos vacía;
+- transformación `A_MAYUSCULAS`, comprobando que se crea otra instancia y no se modifica el objeto original.
+
+### 7.4 Cobertura del mapper
+
+`ProductoMapperTest` ejecutó dos pruebas:
+
+- conversión de correos separados por coma a una lista limpia;
+- conversión de una cadena vacía a una lista vacía.
+
+### 7.5 Cobertura del servicio reactivo
+
+`ProductoServiceTest` ejecutó cuatro pruebas mediante Mockito y StepVerifier:
+
+- tres productos válidos y dos inválidos producen exactamente tres emisiones;
+- si todos son inválidos se emite `PRODUCTO_GENERICO`;
+- un id existente emite el producto;
+- un id inexistente termina con `ProductoNoEncontradoException`.
+
+### 7.6 Cobertura de la IA
+
+`PublicidadServiceTest` ejecutó dos pruebas:
+
+- el camino exitoso emite el texto del proveedor sin modificaciones;
+- el camino de fallo recupera una excepción y emite el mensaje de respaldo sin propagar el error.
+
+### 7.7 ¿Por qué mockear `ProductoRepository` y `AgroSmartAIService`?
+
+Una prueba unitaria debe comprobar la lógica sin depender de Docker, PostgreSQL, internet ni datos previos. Mockito controla las respuestas y StepVerifier valida las señales del flujo de forma determinista.
+
+### 7.8 `assertNotSame` frente a `assertEquals`
+
+`assertEquals` verifica igualdad de contenido; dos listas diferentes pueden contener los mismos elementos. `assertNotSame` confirma que no son la misma referencia, demostrando la copia defensiva.
+
+### 7.9 Suscripción de StepVerifier
+
+Reactor es lazy. Construir un `Flux` no ejecuta la cadena; `verifyComplete()` o `verify()` realiza la suscripción, espera las señales y valida el final. Sin esa llamada, la prueba no observaría ningún comportamiento.
