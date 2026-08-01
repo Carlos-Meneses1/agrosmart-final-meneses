@@ -41,7 +41,7 @@ se busca en una tabla.
 >
 > ⚠️ **La categoría no va en el nombre de la tabla.** La tabla es
 > `tbl_productos_base_` + mis dos dígitos. La categoría define los **productos que
-> siembro dentro** y la **audiencia del prompt de IA**.
+> siembro dentro**.
 
 **Valores fijos, iguales para todo el curso:** base de datos `agrosmart_db`,
 **3 productos válidos** y **2 inválidos**.
@@ -50,15 +50,11 @@ se busca en una tabla.
 
 ## Defensa oral
 
-> 🎥 **Completa esto en la Fase 8.** Este es el **único** lugar donde se declara el video:
-> a Moodle solo se sube la URL del repositorio. Verifica el enlace en una ventana de
-> incógnito antes de cerrar la entrega — si no abre sin tu sesión iniciada, equivale a no
-> haberlo entregado y C8 se califica en nivel 1.
+## Defensa oral
 
-- **Enlace al video (5 min, cámara + pantalla):**
-- **Plataforma:**                  <!-- Drive institucional / OneDrive / YouTube no listado -->
-- **Acceso verificado en incógnito:**   ☐ Sí
-- **Duración real:**
+- **Enlace del video:** https://youtu.be/n67qn4kUi-U
+- **Plataforma:** YouTube
+- **Accesibilidad:** video no listado y verificado
 
 ---
 
