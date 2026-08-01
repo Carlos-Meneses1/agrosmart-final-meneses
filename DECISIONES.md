@@ -72,34 +72,34 @@ En `DatosInicialesConfig` consulto `repository.count() == 0` antes de `saveAll`.
 
 ---
 
-## Fase 3 ΓÇö Modelo inmutable y l├│gica funcional
+## Fase 3 — Modelo inmutable y lógica funcional
 
-### 3.1 ┬┐Por qu├⌐ `ProductoEntity` y `Producto`?
+### 3.1 ¿Por qué `ProductoEntity` y `Producto`?
 
-`ProductoEntity` pertenece al ORM: tiene constructor vac├¡o, setters y campos que Hibernate materializa. `Producto` representa el dominio expuesto por la API; es `final`, sus campos son `private final` y no tiene setters. Separarlas evita que los requisitos del ORM rompan la inmutabilidad del dominio.
+`ProductoEntity` pertenece al ORM: tiene constructor vacío, setters y campos que Hibernate materializa. `Producto` representa el dominio expuesto por la API; es `final`, sus campos son `private final` y no tiene setters. Separarlas evita que los requisitos del ORM rompan la inmutabilidad del dominio.
 
 ### 3.2 Copias defensivas exactas
 
-Entrada, `Producto.java` l├¡nea 28:
+Entrada, `Producto.java` línea 28:
 
 ```java
 this.correosNotificacion = new ArrayList<>(
         Objects.requireNonNull(correosNotificacion, "La lista de correos es obligatoria"));
 ```
 
-Salida, l├¡nea 50:
+Salida, línea 50:
 
 ```java
 return Collections.unmodifiableList(new ArrayList<>(correosNotificacion));
 ```
 
-### 3.3 ┬┐Por qu├⌐ no basta la copia del getter?
+### 3.3 ¿Por qué no basta la copia del getter?
 
-Sin la copia del constructor, quien conserva la lista original podr├¡a a├▒adir o quitar correos despu├⌐s de crear el producto. Aunque el getter devolviera una copia, el estado interno ya habr├¡a quedado enlazado a una referencia externa. La copia de entrada cierra ese acceso; la de salida evita otro acceso desde el getter.
+Sin la copia del constructor, quien conserva la lista original podría añadir o quitar correos después de crear el producto. Aunque el getter devolviera una copia, el estado interno ya habría quedado enlazado a una referencia externa. La copia de entrada cierra ese acceso; la de salida evita otro acceso desde el getter.
 
 ### 3.4 `A_MAYUSCULAS`
 
-La `Function<Producto, Producto>` construye un `new Producto(...)` con el nombre en may├║sculas y reutiliza ├║nicamente valores inmutables o copias del original. La prueba verifica `assertNotSame` y que el nombre del objeto original no cambia.
+La `Function<Producto, Producto>` construye un `new Producto(...)` con el nombre en mayúsculas y reutiliza únicamente valores inmutables o copias del original. La prueba verifica `assertNotSame` y que el nombre del objeto original no cambia.
 
 ---
 
@@ -144,4 +144,35 @@ Uso `defaultIfEmpty` en el listado porque un catálogo sin productos válidos si
 
 ---
 
-> Las fases siguientes se completarán en sus ramas correspondientes; no se anticipan salidas que todavía no se han ejecutado.
+## Fase 5 — Módulo de IA con LangChain4j
+
+### 5.1 Interfaz completa
+
+```java
+@AiService
+public interface AgroSmartAIService {
+    @UserMessage("""
+            Redacta una frase publicitaria de máximo 100 caracteres para vender \
+            {{producto}} dirigido a {{audiencia}}.""")
+    String generarPublicidad(@V("producto") String producto,
+                             @V("audiencia") String audiencia);
+}
+```
+
+### 5.2 Función de `@V`
+
+`@V("producto")` enlaza el parámetro Java con `{{producto}}` en el prompt; `@V("audiencia")` enlaza con `{{audiencia}}`. Si retiro la anotación, LangChain4j no tiene el contrato explícito exigido para sustituir ambas variables.
+
+### 5.3 Configuración del modelo
+
+La configuración está en `application-prod.properties`: `api-key=demo`, `model-name=gpt-4o-mini`, timeout de 30 segundos y logs de petición/respuesta. El starter crea el modelo y la implementación de `@AiService`, de modo que no declaré un `@Bean` de producción.
+
+### 5.4 ¿Por qué la IA también usa `boundedElastic`?
+
+El método de la interfaz devuelve `String`; internamente espera una respuesta HTTP de forma bloqueante. Aunque no acceda a PostgreSQL, la espera de red también ocuparía el event loop si la llamara directamente. `PublicidadService` la envuelve en `Mono.fromCallable`, la mueve a `boundedElastic`, aplica `timeout` y recupera fallos con `onErrorResume`.
+
+### 5.5 Fallo real del proveedor
+
+```text
+En esta fase todavía no existía el endpoint HTTP de publicidad; verifiqué la compilación de `AgroSmartAIService` y `PublicidadService`, además de la presencia de `Mono.fromCallable`, `boundedElastic`, `timeout` y `onErrorResume`. La salida real del proveedor se registrará en la Fase 6 después de ejecutar el `curl` correspondiente.
+```
