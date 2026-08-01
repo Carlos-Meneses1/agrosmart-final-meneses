@@ -1,0 +1,1 @@
+﻿{"id":1,"nombre":"Banano org├ínico Cavendish","categoria":"Banano","precioUsd":18.75,"correosNotificacion":["exportaciones@agrosmart.ec","ventas@agrosmart.ec"]}
