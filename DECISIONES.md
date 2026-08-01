@@ -405,3 +405,72 @@ Una prueba unitaria debe comprobar la lógica sin depender de Docker, PostgreSQL
 ### 7.9 Suscripción de StepVerifier
 
 Reactor es lazy. Construir un `Flux` no ejecuta la cadena; `verifyComplete()` o `verify()` realiza la suscripción, espera las señales y valida el final. Sin esa llamada, la prueba no observaría ningún comportamiento.
+
+
+---
+
+## Fase 8 — Integración, documentación y defensa
+
+### 8.1 Estrategia de integración y trazabilidad
+
+Organicé el proyecto con una rama por fase y utilicé Pull Requests hacia `main` mediante **Create a merge commit**, sin squash, rebase interactivo ni `push --force`.
+
+La evolución quedó representada por los siguientes mensajes semánticos:
+
+```text
+chore: registra identidad del examen
+chore: inicializa proyecto agrosmart con webflux, jpa y langchain4j
+chore: configura perfil prod con postgresql y puerto propio
+feat: agrega entidad jpa de productos y siembra de datos
+feat: agrega modelo inmutable de producto y logica funcional
+feat: implementa servicio reactivo con boundedElastic y operadores
+feat: integra langchain4j para publicidad de productos
+feat: expone endpoints reactivos y de publicidad
+test: agrega pruebas del modelo, logica funcional, flujo reactivo e ia
+docs: documenta decisiones, evidencias e instrucciones de ejecucion
+chore: integra ramas a main y declara video de defensa
+```
+
+La evidencia gráfica del historial, las fechas y las ramas se conserva en:
+
+```text
+docs/evidencias/09_git_log_grafico.png
+docs/evidencias/10_git_log_fechas.png
+docs/evidencias/11_ramas.png
+```
+
+### 8.2 Fase que tomó más tiempo
+
+La Fase 4 concentró más revisión porque debía conservar la secuencia de operadores, aislar dos accesos JPA bloqueantes y evitar cualquier uso de `block()`. También requirió explicar por qué cada operador estaba presente en `ProductoService`.
+
+La preparación de la infraestructura también demandó revisión: Windows usaba inicialmente Java 17 en las terminales nuevas y existía un servicio PostgreSQL 18 local ocupando el puerto 5432. Corregí `JAVA_HOME` y `Path` para usar Temurin 21, detuve el servicio local y dejé Docker como servidor de PostgreSQL para AgroSmart.
+
+### 8.3 Mejora con treinta minutos adicionales
+
+Añadiría una prueba de integración separada que levante PostgreSQL temporalmente y verifique el mapeo JPA, las restricciones y la siembra completa. Mantendría las pruebas unitarias actuales aisladas y rápidas; la nueva prueba comprobaría la comunicación real entre Hibernate y PostgreSQL.
+
+### 8.4 Herramientas consultadas
+
+Consulté las indicaciones del examen y documentación técnica de Spring Boot, Reactor, LangChain4j, Maven, Docker y Git. Utilicé ChatGPT para organizar el trabajo, revisar errores de entorno y contrastar la cobertura con la rúbrica; después ejecuté y validé cada comando en mi equipo.
+
+También utilicé IntelliJ IDEA, PowerShell, Maven Wrapper, Docker Desktop, PostgreSQL, Git y GitHub.
+
+### 8.5 Evidencias y defensa
+
+Organicé las evidencias con numeración consecutiva:
+
+```text
+01_arranque_prod_puerto_8174.png
+02_psql_esquema_tbl_productos_base_74.png
+03_psql_cinco_productos_banano.png
+04_curl_productos.png
+05_curl_producto_1.png
+06_curl_9999_404.png
+07_curl_publicidad.png
+08_pruebas_verdes.png
+09_git_log_grafico.png
+10_git_log_fechas.png
+11_ramas.png
+```
+
+La defensa oral muestra mi identificación, el historial de Git, el arranque con perfil `prod`, los cuatro `curl`, las pruebas en verde y la explicación de `boundedElastic`, `defaultIfEmpty`, `switchIfEmpty` y las copias defensivas. El enlace accesible se declara en `IDENTIDAD.md`.
