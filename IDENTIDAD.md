@@ -1,4 +1,4 @@
-# Identidad del examen
+﻿# Identidad del examen
 
 > ⏱️ Este archivo debe ir en tu **primer commit**, hecho **antes de que termine la sesión
 > sincrónica** del examen. Toma menos de 5 minutos y es lo único con horario fijo:
